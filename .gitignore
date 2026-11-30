@@ -1,0 +1,10 @@
+# VERBATIM COPY-AS-IS from apps/tracker (blueprint v1.2 starter). Copy as .gitignore (this starter copy is named gitignore.txt so it does not affect the blueprint repo).
+.next
+node_modules
+.env.local
+next-env.d.ts
+tsconfig.tsbuildinfo
+.netlify
+.staff-credentials.local
+.env.local
+tsconfig.tsbuildinfo

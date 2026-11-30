@@ -1,0 +1,13 @@
+# Netlify template packaging (R11b). Local dev stays docker compose + `npm run dev` (ports 3121/5445).
+# The Next.js runtime (@netlify/plugin-nextjs) is auto-detected for Next sites; no plugin entry needed.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Scheduled function lives in netlify/functions/sla-sweep.ts (schedule is declared in its `config` export).
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
