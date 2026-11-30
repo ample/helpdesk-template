@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   SESSION_TTL_SECONDS, clientIp, createRateLimiter, emailsMatch, gateState, parseCookie, passwordMatches, signSession, verifySession,
+  VIEWER_TTL_SECONDS, signViewerPass, verifyViewerPass,
 } from "../src/lib/auth";
 
 const T0 = 1_800_000_000_000;
@@ -113,5 +114,45 @@ describe("request helpers", () => {
     expect(clientIp(new Headers({ "x-nf-client-connection-ip": "1.1.1.1", "x-forwarded-for": "2.2.2.2" }))).toBe("1.1.1.1");
     expect(clientIp(new Headers({ "x-forwarded-for": "2.2.2.2, 3.3.3.3" }))).toBe("2.2.2.2");
     expect(clientIp(new Headers())).toBe("unknown");
+  });
+});
+
+describe("viewer pass tokens (injectable clock)", () => {
+  const E = env({ STAFF_PASSWORD: "pw", SESSION_SECRET: "sec" });
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+
+  test("TTL is 8 hours; valid until the instant of expiry", () => {
+    expect(VIEWER_TTL_SECONDS).toBe(8 * 60 * 60);
+    const token = signViewerPass(A, T0, E);
+    expect(verifyViewerPass(token, A, T0 + 1000, E)).toBe(true);
+    expect(verifyViewerPass(token, A, T0 + VIEWER_TTL_SECONDS * 1000 - 1, E)).toBe(true);
+    expect(verifyViewerPass(token, A, T0 + VIEWER_TTL_SECONDS * 1000, E)).toBe(false);
+    expect(verifyViewerPass(token, A, T0 + VIEWER_TTL_SECONDS * 1000 + 60_000, E)).toBe(false);
+  });
+
+  test("a pass for ticket A never verifies for ticket B", () => {
+    expect(verifyViewerPass(signViewerPass(A, T0, E), B, T0, E)).toBe(false);
+  });
+
+  test("rewriting the id or expiry in a token breaks the signature", () => {
+    const [, exp, mac] = signViewerPass(A, T0, E).split(".");
+    expect(verifyViewerPass(`${B}.${exp}.${mac}`, B, T0, E)).toBe(false);
+    expect(verifyViewerPass(`${A}.${Number(exp) + 99_999_999}.${mac}`, A, T0, E)).toBe(false);
+  });
+
+  test("wrong secret, garbage, and missing secrets are rejected; falls back to STAFF_PASSWORD", () => {
+    const token = signViewerPass(A, T0, E);
+    expect(verifyViewerPass(token, A, T0, env({ STAFF_PASSWORD: "pw", SESSION_SECRET: "other" }))).toBe(false);
+    expect(verifyViewerPass("nope", A, T0, E)).toBe(false);
+    expect(verifyViewerPass(undefined, A, T0, E)).toBe(false);
+    expect(verifyViewerPass(token, A, T0, env({}))).toBe(false);
+    expect(() => signViewerPass(A, T0, env({}))).toThrow();
+    const pwOnly = env({ STAFF_PASSWORD: "pw" });
+    expect(verifyViewerPass(signViewerPass(A, T0, pwOnly), A, T0, pwOnly)).toBe(true);
+  });
+
+  test("a staff session token is not a viewer pass", () => {
+    expect(verifyViewerPass(signSession(T0, E), A, T0, E)).toBe(false);
   });
 });

@@ -74,6 +74,39 @@ export function verifySession(token: string | undefined, nowMs: number = Date.no
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// ---------- viewer pass (R11d): per-ticket cookie "<ticketId>.<expiresAtMs>.<mac>", never grants staff powers ----------
+
+export const VIEWER_COOKIE = "helpdesk_viewer";
+export const VIEWER_TTL_SECONDS = 8 * 60 * 60;
+
+/** Viewer-pass MAC key: SESSION_SECRET, falling back to STAFF_PASSWORD. The "viewer|" prefix domain-separates it from staff sessions. */
+function viewerMac(ticketId: string, exp: string, env: Env): string | null {
+  const key = env.SESSION_SECRET || env.STAFF_PASSWORD;
+  if (!key) return null;
+  return b64url(createHmac("sha256", key).update(`viewer|${ticketId}|${exp}`).digest());
+}
+
+export function signViewerPass(ticketId: string, nowMs: number = Date.now(), env: Env = process.env): string {
+  const exp = String(nowMs + VIEWER_TTL_SECONDS * 1000);
+  const signature = viewerMac(ticketId, exp, env);
+  if (!signature) throw new Error("SESSION_SECRET or STAFF_PASSWORD is not configured");
+  return `${ticketId}.${exp}.${signature}`;
+}
+
+/** True only for an unexpired, correctly signed pass issued for exactly this ticket id. */
+export function verifyViewerPass(token: string | undefined, ticketId: string, nowMs: number = Date.now(), env: Env = process.env): boolean {
+  if (!token || token.length > 256) return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [id, exp, given] = parts;
+  if (id.toLowerCase() !== ticketId.toLowerCase() || !/^\d{10,16}$/.test(exp) || Number(exp) <= nowMs) return false;
+  const expected = viewerMac(id, exp, env);
+  if (!expected) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 // ---------- in-memory rate limiting (per server instance; serverless instances reset) ----------
 
 export interface RateCheck { readonly blocked: boolean; readonly retryAfterSeconds: number }

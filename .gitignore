@@ -6,5 +6,3 @@ next-env.d.ts
 tsconfig.tsbuildinfo
 .netlify
 .staff-credentials.local
-.env.local
-tsconfig.tsbuildinfo

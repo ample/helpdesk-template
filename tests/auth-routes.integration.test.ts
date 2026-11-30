@@ -147,11 +147,11 @@ describe("gate ON but STAFF_PASSWORD unset (fail closed)", () => {
     expect(res.status).toBe(503);
   });
 
-  test("public endpoints still work: submit, read by id, requester follow-up with matching email, health, logout", async () => {
+  test("public endpoints still work: submit, requester follow-up with matching email, health, logout; ticket detail is 401 (never open)", async () => {
     gateUnset();
     const id = await makeTicket("Owner@Example.com");
     const detail = await ticketById.GET(req(`/api/tickets/${id}`), ctx(id));
-    expect(detail.status).toBe(200);
+    expect(detail.status).toBe(401);
     const ok = await replies.POST(req(`/api/tickets/${id}/replies`, { method: "POST", body: { author: "requester", body: "thanks", requesterEmail: " owner@example.com " } }), ctx(id));
     expect(ok.status).toBe(201);
     expect((await health.GET()).status).toBe(200);
@@ -329,10 +329,10 @@ describe("gate ON with STAFF_PASSWORD + SESSION_SECRET", () => {
     created.push((await other.json()).ticket.id);
   });
 
-  test("public GET /api/tickets/:id and /api/health need no session", async () => {
+  test("GET /api/tickets/:id needs a session or viewer pass (R11d); /api/health stays public", async () => {
     gateOn();
     const id = await makeTicket();
-    expect((await ticketById.GET(req(`/api/tickets/${id}`), ctx(id))).status).toBe(200);
+    expect((await ticketById.GET(req(`/api/tickets/${id}`), ctx(id))).status).toBe(401);
     expect((await health.GET()).status).toBe(200);
   });
 });

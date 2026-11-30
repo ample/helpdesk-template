@@ -44,6 +44,7 @@ export const api = {
   list: (f: TicketQuery) => call<{ tickets: Ticket[] }>(`/api/tickets?${queryString(f)}`).then((r) => r.tickets),
   get: (id: string) => call<TicketDetail>(`/api/tickets/${id}`),
   create: (d: Readonly<Record<string, string>>) => call<{ ticket: Ticket; automation: AutomationReport }>("/api/tickets", json("POST", d)),
+  verifyEmail: (id: string, requesterEmail: string) => call<{ ok: true }>(`/api/tickets/${id}/viewer-pass`, json("POST", { requesterEmail })),
   update: (id: string, d: Readonly<Record<string, unknown>>) => call<{ ticket: Ticket }>(`/api/tickets/${id}`, json("PATCH", d)),
   reply: (id: string, author: "staff" | "requester", body: string, requesterEmail?: string) =>
     call<{ reply: Reply; ticket: Ticket }>(`/api/tickets/${id}/replies`, json("POST", { author, body, ...(requesterEmail ? { requesterEmail } : {}) })),

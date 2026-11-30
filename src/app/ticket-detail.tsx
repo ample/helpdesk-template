@@ -9,8 +9,14 @@ import { CATEGORIES, PRIORITIES, STATUSES, type Category, type Priority, type St
 
 const AUTHOR_LABEL = { automation: "Automation", staff: "Staff", requester: "Requester" } as const;
 
-/** staff=false is the requester's view: thread plus a follow-up form that needs the email the ticket was submitted with. */
-export function TicketDetailView({ id, staff }: { id: string; staff: boolean }) {
+/**
+ * staff=false is the requester's view. Without a staff session or viewer pass (verified=false) it shows only an email-confirmation step;
+ * confirming sets the 8-hour viewer pass cookie and loads the thread. The confirmed email is kept to authorize follow-ups if the pass lapses.
+ */
+export function TicketDetailView({ id, staff, verified }: { id: string; staff: boolean; verified: boolean }) {
+  const [unlocked, setUnlocked] = useState(verified);
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const [detail, setDetail] = useState<TicketDetail | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
@@ -34,12 +40,27 @@ export function TicketDetailView({ id, staff }: { id: string; staff: boolean }) 
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the ticket.");
+      if (!staff) setUnlocked(false); // pass expired or revoked: back to the email step
     }
-  }, [id]);
+  }, [id, staff]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (unlocked) void load();
+  }, [load, unlocked]);
+
+  const confirm = async (e: FormEvent) => {
+    e.preventDefault();
+    setConfirming(true);
+    try {
+      await api.verifyEmail(id, confirmEmail);
+      setError("");
+      setUnlocked(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not verify your email.");
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   /** One error path for every action: run it, reload, show the message if it fails. */
   async function run(action: () => Promise<unknown>) {
@@ -65,12 +86,25 @@ export function TicketDetailView({ id, staff }: { id: string; staff: boolean }) 
   const sendFollowUp = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      await api.reply(id, "requester", followUp, staff ? undefined : followUpEmail);
+      await api.reply(id, "requester", followUp, staff ? undefined : confirmEmail || followUpEmail);
       setFollowUp("");
     });
   };
 
   const ticket = detail?.ticket;
+  if (!staff && !unlocked) {
+    return (
+      <main className="page">
+        <h1 className="page-title">Confirm your email to view this ticket</h1>
+        <p className="issue-meta">Enter the email address this ticket was submitted with. We never show ticket details without this check.</p>
+        {error ? <p role="alert" className="error-banner">{error}</p> : null}
+        <form className="create-form" onSubmit={confirm}>
+          <input type="email" required aria-label="Your email (the one on this ticket)" placeholder="Your email (the one you submitted this ticket with)" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} />
+          <button type="submit" className="btn-primary" disabled={confirming}>{confirming ? "Checking…" : "View ticket"}</button>
+        </form>
+      </main>
+    );
+  }
   return (
     <main className="page">
       {staff ? <p><Link className="export-link" href="/">← Back to the queue</Link></p> : null}
@@ -112,7 +146,7 @@ export function TicketDetailView({ id, staff }: { id: string; staff: boolean }) 
             <details open={!staff}>
               <summary>{staff ? "Log a requester follow-up" : "Add a follow-up"}</summary>
               <form className="create-form" onSubmit={sendFollowUp}>
-                {staff ? null : (
+                {staff || confirmEmail ? null : (
                   <input type="email" aria-label="Your email (the one on this ticket)" placeholder="Your email (the one you submitted this ticket with)" value={followUpEmail} onChange={(e) => setFollowUpEmail(e.target.value)} />
                 )}
                 <textarea aria-label="Requester follow-up" placeholder="Paste the requester's follow-up (reopens answered tickets for a person)" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
