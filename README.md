@@ -78,10 +78,7 @@ Unauthenticated calls to a staff API get `401 { "error": "Staff sign-in required
 
 **Self-Running Helpdesk for Small Support Teams.** One shared queue where new tickets are routed, answered from your FAQ library and flagged for a person by rules you can read and edit, with no LLM and no external services. Deploy it, point it at a Postgres database, and a small team has a working helpdesk in minutes.
 
-<!-- TODO(Taylor): replace <REPO-URL> with the public template repository URL before publishing. -->
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=<REPO-URL>)
-
-> **Placeholder:** `<REPO-URL>` above is not real yet. Fill in the template repo URL (for example `https://github.com/<org>/<repo>`).
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/ample/helpdesk-template)
 
 ### After deploying
 
