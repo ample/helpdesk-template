@@ -10,5 +10,5 @@ export function LogoutButton() {
     router.replace("/login");
     router.refresh();
   }
-  return <button type="button" className="nav-link nav-button" onClick={() => void logout()}>Sign out</button>;
+  return <button type="button" className="hd-signout" onClick={() => void logout()}>Sign out</button>;
 }

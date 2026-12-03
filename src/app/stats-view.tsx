@@ -47,12 +47,21 @@ export function StatsView({ compact = false }: { compact?: boolean }) {
       {error ? <p role="alert" className="error-banner">{error}</p> : null}
       {stats ? (
         <>
-          <div className="stat-strip" data-testid="stats-strip">
-            <div className="stat"><strong data-testid="stat-open">{stats.openTickets}</strong><span>Open tickets</span></div>
-            <div className="stat"><strong data-testid="stat-median">{stats.respondedCount ? formatDuration(stats.medianFirstResponseSeconds) : "n/a"}</strong><span>Median first response</span></div>
-            <div className="stat"><strong data-testid="stat-auto">{stats.autoHandledPercent}%</strong><span>Auto-handled ({stats.autoHandledCount} of {stats.totalTickets})</span></div>
-            <div className="stat"><strong data-testid="stat-needs">{stats.needsHumanCount}</strong><span>Need a person</span></div>
-          </div>
+          {compact ? (
+            <div className="kpis" data-testid="stats-strip">
+              <div className="kpi"><div className="k-label">Open tickets</div><div className="k-value" data-testid="stat-open">{stats.openTickets}</div></div>
+              <div className="kpi"><div className="k-label">Median first response</div><div className="k-value" data-testid="stat-median">{stats.respondedCount ? formatDuration(stats.medianFirstResponseSeconds) : "n/a"}</div></div>
+              <div className="kpi"><div className="k-label">Auto-handled</div><div className="k-value" data-testid="stat-auto">{stats.autoHandledPercent}<span className="k-unit">%</span></div></div>
+              <div className="kpi"><div className="k-label">Need a person</div><div className="k-value" data-testid="stat-needs">{stats.needsHumanCount}</div></div>
+            </div>
+          ) : (
+            <div className="stat-strip" data-testid="stats-strip">
+              <div className="stat"><strong data-testid="stat-open">{stats.openTickets}</strong><span>Open tickets</span></div>
+              <div className="stat"><strong data-testid="stat-median">{stats.respondedCount ? formatDuration(stats.medianFirstResponseSeconds) : "n/a"}</strong><span>Median first response</span></div>
+              <div className="stat"><strong data-testid="stat-auto">{stats.autoHandledPercent}%</strong><span>Auto-handled ({stats.autoHandledCount} of {stats.totalTickets}){stats.autoHandledPercent > 0 ? <span className="up"> ▲ {stats.autoHandledPercent}%</span> : null}</span></div>
+              <div className="stat"><strong data-testid="stat-needs">{stats.needsHumanCount}</strong><span>Need a person</span></div>
+            </div>
+          )}
           {compact ? null : (
             <>
               <section className="card stat-card" aria-label="Tickets by status">

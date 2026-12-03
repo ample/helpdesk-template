@@ -1,5 +1,5 @@
 import { categoryLabel, priorityLabel, statusLabel } from "@/lib/format";
-import type { Ticket } from "@/lib/types";
+import type { Priority, Ticket } from "@/lib/types";
 
 /** Status/category/priority pills plus the two automation flags. Raw values are never shown as text (CV-13). */
 export function TicketBadges({ ticket }: { ticket: Ticket }) {
@@ -17,4 +17,9 @@ export function TicketBadges({ ticket }: { ticket: Ticket }) {
       ))}
     </span>
   );
+}
+
+export function PriorityDot({ priority }: { priority: Priority }) {
+  const cls = priority === "high" ? "dot dot-high" : priority === "normal" ? "dot dot-normal" : "dot dot-low";
+  return <span className="pri-label"><span className={cls} />{priorityLabel(priority)}</span>;
 }

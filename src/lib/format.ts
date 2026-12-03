@@ -49,6 +49,22 @@ export function statusLabel(status: Status): string {
 }
 
 /** Friendly, relative-ish creation time: "Created 5m ago", "Created Nov 29". `now` is injectable for tests. */
+/** Short relative time for queue rows: "2m ago", "1h ago", "3d ago". */
+export function relativeTime(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "recently";
+  const age = now.getTime() - d.getTime();
+  if (age < MINUTE_MS) return "just now";
+  if (age < HOUR_MS) return `${Math.floor(age / MINUTE_MS)}m ago`;
+  if (age < DAY_MS) return `${Math.floor(age / HOUR_MS)}h ago`;
+  return `${Math.floor(age / DAY_MS)}d ago`;
+}
+
+/** Display-only ticket ID: HD-<first 4 hex chars>. No DB change. */
+export function displayId(id: string): string {
+  return `HD-${id.slice(0, 4)}`;
+}
+
 export function formatCreated(iso: string, now: Date = new Date()): string {
   const created = new Date(iso);
   if (Number.isNaN(created.getTime())) return "Created recently";

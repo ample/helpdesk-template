@@ -1,6 +1,6 @@
 # Helpdesk: a self-running helpdesk for small support teams
 
-Tickets land in one queue; deterministic, editable automations route, answer and flag them at creation; staff work the rest. No LLM, no external services.
+Tickets land in one queue; deterministic, editable automations route, answer and flag them at creation; staff work the rest. No LLM, no external services. v0.6.x adds a designed, responsive interface (Inter + JetBrains Mono, refined light theme), a keyboard command palette, a dedicated staff sign-in screen and a redesigned ticket-detail view — the automation and API behaviour is unchanged.
 
 ## Run
 
@@ -16,7 +16,7 @@ npm test                        # unit tests + follow-up integration test (the l
 
 ## Views
 
-`/` queue + "Needs a person" call-out + stats strip · `/tickets/new` customer form · `/tickets/[id]` thread, activity, actions · `/automations` rule tables with hit counters · `/stats`.
+`/` queue + "Needs a person" call-out + stats strip · `/tickets/new` customer form · `/tickets/[id]` thread, activity, actions · `/automations` rule tables with hit counters · `/stats` · `/login` staff sign-in. Signed-in staff also get a command palette (`⌘K` / `Ctrl+K`, or the header search button) to jump between views, open a new ticket, search tickets and export JSON. Every screen is designed for desktop and mobile, including empty, loading, error and invalid states.
 
 ## How the automations work (all rules live in the DB, editable at `/automations`)
 
@@ -45,7 +45,7 @@ Which of these need a staff session is listed under **Who can do what** below.
 
 `firstRespondedAt` is epoch milliseconds, or `""` when unset (never `null`). Errors are `{ "error": "..." }`.
 
-## Who can do what (v0.4.0)
+## Who can do what (v0.6.2)
 
 | Public (no sign-in) | Staff only (valid session) |
 |---|---|
@@ -58,7 +58,7 @@ Unauthenticated calls to a staff API get `401 { "error": "Staff sign-in required
 
 **Session mechanics.** `POST /api/auth/login` with `{ "password": "..." }` compares in constant time (`crypto.timingSafeEqual`) against `STAFF_PASSWORD`, then sets an `HttpOnly`, `SameSite=Lax` cookie (`Secure` over https) holding `expiry.nonce.HMAC-SHA256` signed with `SESSION_SECRET` (falls back to `STAFF_PASSWORD`). Sessions last 7 days; `POST /api/auth/logout` clears the cookie. Changing `STAFF_PASSWORD` or `SESSION_SECRET` signs everyone out. No dependencies beyond `node:crypto`; the password and secret are read only in server code and never reach the client bundle.
 
-**Viewer pass (v0.4.0).** A ticket's UUID is not a secret, so a bare `/tickets/:id` link or `GET /api/tickets/:id` reveals nothing. The requester enters the email the ticket was submitted with (`POST /api/tickets/:id/viewer-pass`); a case/space-insensitive constant-time match sets a `helpdesk_viewer` cookie: `HttpOnly`, `SameSite=Lax`, `Secure` over https, HMAC-SHA256 over `ticket id + expiry` keyed by `SESSION_SECRET` (falls back to `STAFF_PASSWORD`), valid 8 hours, for that one ticket only. The pass opens `GET` on that ticket and authorizes requester follow-ups; it never enables `PATCH`, staff replies, or rule CRUD. A wrong email (or an unknown ticket, indistinguishably) is `401` and counts toward the same in-memory limiter as failed sign-ins (10 per 15 minutes per IP, keyed separately from staff login). After the pass expires, follow-ups still work by sending `requesterEmail`. Viewing a second ticket replaces the cookie (one pass at a time). Locally (gate off) detail stays open, as before.
+**Viewer pass.** A ticket's UUID is not a secret, so a bare `/tickets/:id` link or `GET /api/tickets/:id` reveals nothing. The requester enters the email the ticket was submitted with (`POST /api/tickets/:id/viewer-pass`); a case/space-insensitive constant-time match sets a `helpdesk_viewer` cookie: `HttpOnly`, `SameSite=Lax`, `Secure` over https, HMAC-SHA256 over `ticket id + expiry` keyed by `SESSION_SECRET` (falls back to `STAFF_PASSWORD`), valid 8 hours, for that one ticket only. The pass opens `GET` on that ticket and authorizes requester follow-ups; it never enables `PATCH`, staff replies, or rule CRUD. A wrong email (or an unknown ticket, indistinguishably) is `401` and counts toward the same in-memory limiter as failed sign-ins (10 per 15 minutes per IP, keyed separately from staff login). After the pass expires, follow-ups still work by sending `requesterEmail`. Viewing a second ticket replaces the cookie (one pass at a time). Locally (gate off) detail stays open, as before.
 
 **Fail closed when deployed.** The gate is on whenever `NETLIFY_DB_URL` is present (Netlify). If `STAFF_PASSWORD` is then unset, staff APIs return `503 { "error": "STAFF_PASSWORD is not configured" }`, ticket detail and the viewer-pass endpoint return `401` and staff pages redirect to `/login`, which shows a how-to-configure hint. Access is never opened by a missing variable. **Locally (no `NETLIFY_DB_URL`) the gate is off** so `npm run dev` works unchanged; setting `STAFF_PASSWORD` alone does not turn it on locally.
 
@@ -76,16 +76,13 @@ Unauthenticated calls to a staff API get `401 { "error": "Staff sign-in required
 
 - "Open tickets" = every status except `closed`. "Median first response" = creation to first **staff** reply.
 - Data module: `src/lib/issues.ts` (all SQL, parameterized). Pure automation logic: `src/lib/automation.ts`.
-- `contract.json` is the evaluator mapping (`evaluator/run-eval.sh apps/helpdesk http://localhost:3121`).
+- Tests live in `tests/` (`npm test`); the integration tests need the local dev database migrated and seeded.
 
-## Deploy as a Netlify template (v0.2.0)
+## Deploy as a Netlify template (v0.6.2)
 
 **Self-Running Helpdesk for Small Support Teams.** One shared queue where new tickets are routed, answered from your FAQ library and flagged for a person by rules you can read and edit, with no LLM and no external services. Deploy it, point it at a Postgres database, and a small team has a working helpdesk in minutes.
 
-<!-- TODO(Taylor): replace <REPO-URL> with the public template repository URL before publishing. -->
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=<REPO-URL>)
-
-> **Placeholder:** `<REPO-URL>` above is not real yet. Fill in the template repo URL (for example `https://github.com/<org>/<repo>`).
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/ample/helpdesk-template)
 
 ### After deploying
 
@@ -97,7 +94,7 @@ Unauthenticated calls to a staff API get `401 { "error": "Staff sign-in required
    DATABASE_URL='postgres://user:pass@host/db?sslmode=require' npm run db:seed
    ```
 4. **Set `STAFF_PASSWORD` and `SESSION_SECRET`** (Site configuration → Environment variables, server-side only), then redeploy. `STAFF_PASSWORD` is the shared staff passphrase; `SESSION_SECRET` is a long random string used to sign session cookies (e.g. `openssl rand -base64 32`). If you set only `STAFF_PASSWORD` it is used for both. **Until `STAFF_PASSWORD` is set, every staff page and API stays locked** (see below), while customers can still submit tickets.
-5. **Check `/api/health`**: `200 {"ok":true,"db":true,"version":"0.4.0"}` means the database is reachable (503 means it is not).
+5. **Check `/api/health`**: `200 {"ok":true,"db":true,"version":"0.6.2"}` means the database is reachable (503 means it is not).
 6. **Sign in at `/login`, then open `/automations`** to edit the routing rules, FAQ answers and flag rules for your team.
 
 A scheduled function (`netlify/functions/sla-sweep.ts`) runs every 15 minutes and flags tickets still unanswered past the SLA window, using the same `sweepSla()` that the app runs on reads. It flags each ticket once and is safe to run alongside the app.
@@ -107,4 +104,5 @@ A scheduled function (`netlify/functions/sla-sweep.ts`) runs every 15 minutes an
 - **Rules:** `/automations` edits the `routing_rules`, `faq_entries` and `flag_rules` tables live (no redeploy). Defaults come from `scripts/seed.ts` (`ROUTING`, `FAQ`, `FLAGS`).
 - **FAQ library:** add or reword entries (keywords + minimum matches + answer) at `/automations`; matching logic is in `src/lib/automation.ts`.
 - **SLA window:** change the hours on the "No reply within SLA" flag rule.
+- **Look and feel:** design tokens live at the top of `src/app/globals.css`; fonts are loaded in `src/app/layout.tsx`.
 - **Local dev is unchanged:** `docker compose up -d`, `npm run dev` on 3121, database on 5445. `netlify.toml` only affects Netlify builds.
