@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Helpdesk — Netlify Server</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark">H</span> Helpdesk</div>
+    <div class="topbar-right">
+      <span id="live-pill" class="pill pill-off">○ connecting</span>
+      <span id="updated" class="updated"></span>
+      <button id="signin-toggle" class="btn btn-quiet" hidden>Sign in</button>
+      <button id="signout" class="btn btn-quiet" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <section id="login-panel" class="card login-panel" hidden>
+    <h2>Staff sign-in</h2>
+    <p class="muted">This site has the staff gate enabled.</p>
+    <form id="login-form" class="row">
+      <input id="login-password" type="password" placeholder="Staff password" required />
+      <button class="btn btn-primary" type="submit">Sign in</button>
+    </form>
+    <p id="login-error" class="error" hidden></p>
+  </section>
+
+  <main class="layout">
+    <section class="main-col">
+      <div id="metrics" class="metrics"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <h1>Open tickets</h1>
+          <button id="new-toggle" class="btn btn-primary">+ New ticket</button>
+        </div>
+
+        <form id="new-form" class="card-body" hidden>
+          <div class="grid-2">
+            <label>Title <input name="title" required maxlength="200" placeholder="Short summary" /></label>
+            <label>Category
+              <select name="category"><option value="other">Other</option><option value="billing">Billing</option><option value="bug">Bug</option><option value="account">Account</option><option value="how-to">How-to</option><option value="refund">Refund</option></select>
+            </label>
+          </div>
+          <label>Your name <input name="name" required /></label>
+          <label>Your email <input name="email" type="email" required /></label>
+          <label>Priority
+            <select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option></select>
+          </label>
+          <label>Message <textarea name="body" rows="4" required placeholder="Describe the issue…"></textarea></label>
+          <div class="row"><button class="btn btn-primary" type="submit">Submit ticket</button><button id="new-cancel" class="btn btn-quiet" type="button">Cancel</button></div>
+          <p id="new-error" class="error" hidden></p>
+        </form>
+
+        <div class="toolbar">
+          <select id="f-status"><option value="open">Open</option><option value="new">New</option><option value="in_progress">In progress</option><option value="answered">Answered</option><option value="closed">Closed</option></select>
+          <select id="f-category"><option value="all">All categories</option><option value="billing">Billing</option><option value="bug">Bug</option><option value="account">Account</option><option value="how-to">How-to</option><option value="refund">Refund</option><option value="other">Other</option></select>
+          <input id="f-q" type="search" placeholder="Search tickets…" />
+          <span id="ticket-count" class="muted"></span>
+        </div>
+        <div id="ticket-list" class="ticket-list"></div>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <section id="detail-card" class="card" hidden>
+        <div class="card-head"><h2 id="detail-title">Ticket</h2><button id="detail-close" class="btn btn-quiet">Close</button></div>
+        <div id="detail-body" class="card-body"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Viewer pass</h2></div>
+        <div class="card-body">
+          <p class="muted">Enter the 8-character code from a ticket link to view it read-only.</p>
+          <form id="pass-form" class="row"><input id="pass-code" placeholder="e.g. 3f7a95b2" /><button class="btn" type="submit">View</button></form>
+          <p id="pass-error" class="error" hidden></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Automations</h2></div>
+        <div id="rules" class="card-body"><p class="muted">Loading…</p></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>How this works</h2></div>
+        <div class="card-body small">
+          <p>One Netlify site, one project. Static files are served from <code>public/</code>; a single long-lived <code>netlify/server/index.mjs</code> owns every API route and holds the WebSockets.</p>
+          <p>Any change publishes a snapshot to every open tab, so each window refetches and shows the update without a refresh.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

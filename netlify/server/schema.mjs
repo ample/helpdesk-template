@@ -1,4 +1,5 @@
--- Idempotent schema (CREATE ... IF NOT EXISTS). CHECK constraints mirror src/lib/validation.ts.
+// Generated from db/schema.sql — bundled into the server so it can self-initialize.
+export default `-- Idempotent schema (CREATE ... IF NOT EXISTS). CHECK constraints mirror src/lib/validation.ts.
 CREATE TABLE IF NOT EXISTS tickets (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title              text NOT NULL CHECK (length(btrim(title)) > 0),
@@ -78,3 +79,4 @@ CREATE TABLE IF NOT EXISTS flag_rules (
   hits       integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+`;
