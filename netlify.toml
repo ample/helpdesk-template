@@ -5,7 +5,17 @@
   publish = ".next"
 
 [build.environment]
-  NODE_VERSION = "22"
+  # Netlify Server requires Node.js 24 or later; the server uses the build's version.
+  NODE_VERSION = "24"
+
+# `npm run dev` serves Next.js on 3121; `netlify dev` proxies that plus the Netlify Server.
+[dev]
+  targetPort = 3121
+
+# Netlify Server (Early Access) owns only /live-api/*; the Next.js adapter keeps
+# every other path. The entry file repeats this scope and takes precedence.
+[server]
+  path = "/live-api/*"
 
 # Scheduled function lives in netlify/functions/sla-sweep.ts (schedule is declared in its `config` export).
 [functions]

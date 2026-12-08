@@ -2,6 +2,28 @@
 
 Tickets land in one queue; deterministic, editable automations route, answer and flag them at creation; staff work the rest. No LLM, no external services. v0.6.x adds a designed, responsive interface (Inter + JetBrains Mono, refined light theme), a keyboard command palette, a dedicated staff sign-in screen and a redesigned ticket-detail view — the automation and API behaviour is unchanged.
 
+## Live queue — Netlify Server
+
+`/live` is a real-time view of the ticket data, powered by a **Netlify Server**: a long-lived Node.js process defined in one file, `netlify/server/index.mjs`. It is not browser polling and not a Function. The instance:
+
+- keeps one warm Postgres pool and polls for changed ticket data (state that survives between requests),
+- holds WebSocket connections open at `/live-api/ws`,
+- pushes a fresh snapshot to every connected dashboard with `getWebSockets()` whenever the data changes,
+- closes connections with code `1012` on shutdown so clients reconnect to a replacement instance.
+
+The Next.js app keeps every other path; the server is scoped to `/live-api/*`. Create a ticket from the Live page (it goes through the existing `POST /api/tickets`), open the page in two tabs, and watch both update on their own. `GET /live-api/health` reports instance uptime, polls, pushes and open connections — evidence that one long-lived process is serving all clients.
+
+Requirements: Netlify CLI 27.17.0+ and Node.js 24+ (the server runs on the build's Node version), plus an account with Netlify Server Early Access enabled. Plain `npm run dev` (below) starts Next.js only and will not serve `/live-api/*`; use `netlify dev` to run the app and the server together at `http://localhost:8888`:
+
+```bash
+netlify dev                     # app + Netlify Server + scheduled function
+node scripts/verify-live.mjs    # two-client real-time end-to-end check (needs the local Postgres)
+```
+
+`netlify dev` with a full-stack framework sends every local request to the server — the CLI does not apply the server's `path` setting locally. For local UI work, run the Next.js dev server on 3121 and open `http://localhost:3121/live?ws=ws%3A%2F%2Flocalhost%3A8888%2Flive-api%2Fws`. That `?ws=` override is localhost-only and ignored in production, where the app and server share one origin. `scripts/verify-live.mjs` takes `LIVE_BASE_URL` and `LIVE_API_BASE_URL` for the same split; both processes must use the same database.
+
+During Early Access instances scale to zero when idle, run at most three at a time, and each holds its own connections — so shared state belongs in the database, as it does here.
+
 ## Run
 
 ```bash
