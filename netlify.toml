@@ -1,4 +1,8 @@
 [build]
+  # Explicit no-op command. Sites created from the old Next.js template keep a
+  # UI-level "npm run build" / ".next" build setting; netlify.toml takes
+  # precedence, so this stops that stale command from breaking the build.
+  command = "node --version"
   publish = "public"
 
 [build.environment]

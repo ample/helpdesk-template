@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "description": "A single-site helpdesk template powered by Netlify Server — static frontend, one long-lived Node process, real-time WebSocket updates.",
+  "scripts": {
+    "build": "node --version",
+    "db:migrate": "node --version"
+  },
   "dependencies": {
     "@netlify/database": "^2.0.4",
     "@netlify/server": "^0.1.6",

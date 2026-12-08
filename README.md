@@ -17,8 +17,25 @@ framework at all:
   `/live-api/ws` WebSocket, the database pool, and the change broadcast.
 - `db/schema.sql` is applied idempotently by the server on startup, so a fresh
   one-click deploy needs no migration step.
-- `netlify.toml` sets only `publish` and `NODE_VERSION = 24`. There are **no
+- `netlify.toml` sets an explicit no-op build command, `publish = "public"`,
+  `NODE_VERSION = 24`, and `NETLIFY_NEXT_PLUGIN_SKIP = "true"`. There are **no
   plugins and no framework adapter**, which is what lets the server own the routes.
+
+## Deploying into a site created from the old template
+
+A site that previously ran the Next.js version keeps two settings in its
+Netlify UI: the Essential Next.js Runtime build plugin and a `npm run build` /
+`.next` build command. Both would break this static template. The repo already
+handles them without any manual UI change:
+
+- `NETLIFY_NEXT_PLUGIN_SKIP = "true"` is Netlify's documented opt-out; the plugin
+  skips itself and the build proceeds.
+- `netlify.toml`'s `command` and `publish` override the stale UI build settings
+  (the config file takes precedence).
+- No-op `build` and `db:migrate` scripts are harmless fallbacks if a site still
+  invokes those npm scripts directly.
+
+On a fresh site with none of that legacy config, all of these are no-ops.
 
 ## Real-time updates
 
