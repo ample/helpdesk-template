@@ -43,6 +43,10 @@ const LiveSyncContext = createContext<LiveSyncState>({
 });
 
 function socketUrl(): string {
+  // A Netlify Server can't share a site with a full-stack framework adapter,
+  // so production points at a companion server-only site when one is configured.
+  const configured = process.env.NEXT_PUBLIC_LIVE_WS_URL;
+  if (configured && /^wss?:\/\//.test(configured)) return configured;
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   // Netlify's CLI sends every local request to the server, so on localhost a
   // developer can point the page at it explicitly with ?ws=. Ignored elsewhere.
