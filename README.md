@@ -22,6 +22,8 @@ node scripts/verify-live.mjs    # two-client real-time end-to-end check (needs t
 
 `netlify dev` with a full-stack framework sends every local request to the server — the CLI does not apply the server's `path` setting locally. For local UI work, run the Next.js dev server on 3121 and open `http://localhost:3121/live?ws=ws%3A%2F%2Flocalhost%3A8888%2Flive-api%2Fws`. That `?ws=` override is localhost-only and ignored in production, where the app and server share one origin. `scripts/verify-live.mjs` takes `LIVE_BASE_URL` and `LIVE_API_BASE_URL` for the same split; both processes must use the same database.
 
+The socket is not limited to this page. `src/app/live-sync.tsx` mounts one WebSocket per tab in the root layout, and every data-driven page (queue, ticket detail, stats, automations) refetches its own data when the server pushes. A change made in one window - a ticket title, a reply, a rule edit - appears in every other window within the poll interval. The server watches full-row digests of every table the UI reads, so any field change triggers a push, not just new tickets.
+
 During Early Access instances scale to zero when idle, run at most three at a time, and each holds its own connections — so shared state belongs in the database, as it does here.
 
 ## Run

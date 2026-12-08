@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "./api-client";
+import { useLiveSync } from "./live-sync";
 import { categoryLabel, displayId, formatCreated, formatStamp, priorityLabel, statusLabel } from "@/lib/format";
 import { CATEGORIES, PRIORITIES, STATUSES, type Category, type Priority, type Status, type TicketDetail } from "@/lib/types";
 
@@ -13,6 +14,7 @@ const avatarClass = (author: string) =>
   author === "automation" ? "avatar-automation" : author === "staff" ? "avatar-staff" : "avatar-requester";
 
 export function TicketDetailView({ id, staff, verified }: { id: string; staff: boolean; verified: boolean }) {
+  const { version: liveVersion } = useLiveSync();
   const [unlocked, setUnlocked] = useState(verified);
   const [confirmEmail, setConfirmEmail] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -47,8 +49,8 @@ export function TicketDetailView({ id, staff, verified }: { id: string; staff: b
   }, [id, staff]);
 
   useEffect(() => {
-    if (unlocked) void load();
-  }, [load, unlocked]);
+    if (unlocked && !editOpen) void load();
+  }, [load, unlocked, liveVersion, editOpen]);
 
   const confirm = async (e: FormEvent) => {
     e.preventDefault();

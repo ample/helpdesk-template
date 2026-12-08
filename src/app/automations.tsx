@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type RuleBody, type RuleKind } from "./api-client";
+import { useLiveSync } from "./live-sync";
 import { CATEGORIES, PRIORITIES, type FaqEntry, type FlagRule, type RoutingRule } from "@/lib/types";
 
 type Values = Readonly<Record<string, string>>;
@@ -108,6 +109,7 @@ function RuleForm({ section, initial, submitLabel, onSubmit, onCancel }: {
 
 function RuleSection<T extends { id: string; enabled: boolean; hits: number }>({ section, onError }: { section: Section<T>; onError: (m: string) => void }) {
   const [items, setItems] = useState<readonly T[]>([]);
+  const { version: liveVersion } = useLiveSync();
   const [editing, setEditing] = useState("");
 
   const load = useCallback(async () => {
@@ -121,7 +123,7 @@ function RuleSection<T extends { id: string; enabled: boolean; hits: number }>({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, liveVersion]);
 
   async function run(action: () => Promise<unknown>, afterOk?: () => void) {
     try {

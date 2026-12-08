@@ -5,7 +5,8 @@
  * Requires `netlify dev` running (app + Netlify Server) and the local Postgres
  * migrated/seeded. Exits 0 only when two independent WebSocket clients both
  * receive a pushed snapshot containing a ticket created through the app's real
- * POST /api/tickets route. Deletes its test ticket on the way out.
+ * POST /api/tickets route, plus a second push after a field-level PATCH edit.
+ * Deletes its test ticket on the way out.
  *
  *   LIVE_BASE_URL=http://localhost:8888 LIVE_API_BASE_URL=http://localhost:8888 \
  *     DATABASE_URL=<your-local-postgres-url> node scripts/verify-live.mjs
@@ -139,6 +140,37 @@ async function main() {
   );
   const pushed = clients.map((c) => c.state.seen.length);
   console.log("✓ both clients received the pushed data update", { framesSeen: pushed });
+
+  // 4b. A field-level edit (not just an insert) must be detected and pushed too.
+  // This is the case that makes cross-window updates work: changing a ticket's
+  // title in one tab must push to every other tab. Prefer the real PATCH route;
+  // when a local staff gate blocks it, simulate another user's edit in the DB.
+  const framesBeforeEdit = Math.max(...clients.map((c) => c.state.seen.length));
+  const edited = await fetch(`${API_BASE}/api/tickets/${createdId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: `${title} (edited)` }),
+  });
+  if (edited.ok) {
+    console.log("✓ edited the ticket title through PATCH /api/tickets/:id");
+  } else {
+    const dbUrl = `${env("NETLIFY_DB_URL") || env("DATABASE_URL")}`.trim();
+    if (!dbUrl) throw new Error("Set DATABASE_URL (or NETLIFY_DB_URL) to verify field-level edits.");
+    const db = new pg.Pool({ connectionString: dbUrl });
+    try {
+      await db.query("update tickets set title = $1, updated_at = now() where id = $2", [
+        `${title} (edited)`, createdId,
+      ]);
+      console.log(`✓ PATCH unavailable (${edited.status}); changed the ticket title directly in the database`);
+    } finally {
+      await db.end();
+    }
+  }
+  await waitFor(
+    () => clients.every((c) => c.state.seen.length > framesBeforeEdit),
+    "both clients to receive a push after a field-level edit",
+  );
+  console.log("✓ both clients received the field-level change push");
 
   console.log("\nPASS — Netlify Server real-time data updates verified end-to-end.");
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { Nav } from "./nav";
 import { CommandPalette } from "./command-palette";
+import { LiveSyncProvider } from "./live-sync";
 
 export const metadata: Metadata = {
   title: "Helpdesk",
@@ -23,9 +24,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <Nav />
-        <CommandPalette />
-        {children}
+        <LiveSyncProvider>
+          <Nav />
+          <CommandPalette />
+          {children}
+        </LiveSyncProvider>
       </body>
     </html>
   );

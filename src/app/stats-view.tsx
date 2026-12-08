@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api-client";
+import { useLiveSync } from "./live-sync";
 import { formatDuration } from "@/lib/format";
 import type { Stats } from "@/lib/types";
 
@@ -26,6 +27,7 @@ function HitTable({ title, rows }: { title: string; rows: readonly HitRow[] }) {
 }
 
 export function StatsView({ compact = false }: { compact?: boolean }) {
+  const { version: liveVersion } = useLiveSync();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
 
@@ -40,7 +42,7 @@ export function StatsView({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, liveVersion]);
 
   return (
     <>

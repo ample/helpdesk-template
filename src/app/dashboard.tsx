@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type TicketQuery } from "./api-client";
+import { useLiveSync } from "./live-sync";
 import { StatsView } from "./stats-view";
 import { categoryLabel, displayId, relativeTime, statusLabel } from "@/lib/format";
 import { CATEGORIES, STATUSES, type Ticket } from "@/lib/types";
@@ -28,6 +29,7 @@ function avatarColor(title: string): string {
 }
 
 export function Dashboard() {
+  const { version: liveVersion } = useLiveSync();
   const [tickets, setTickets] = useState<readonly Ticket[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -54,7 +56,7 @@ export function Dashboard() {
   useEffect(() => {
     const timer = setTimeout(() => void refresh({ status, category, needsHuman, autoHandled, q: q.trim() }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [refresh, status, category, needsHuman, autoHandled, q, version]);
+  }, [refresh, status, category, needsHuman, autoHandled, q, version, liveVersion]);
 
   useEffect(() => {
     if (loaded && typeof window !== "undefined") {
