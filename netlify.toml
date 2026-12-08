@@ -17,6 +17,15 @@
 [server]
   path = "/live-api/*"
 
+# @netlify/plugin-nextjs generates a function for every path. Functions are
+# evaluated before the server, so without a forced rewrite the adapter's
+# catch-all swallows /live-api/* and WebSocket upgrades never reach the server.
+[[redirects]]
+  from = "/live-api/*"
+  to = "/live-api/:splat"
+  status = 200
+  force = true
+
 # Scheduled function lives in netlify/functions/sla-sweep.ts (schedule is declared in its `config` export).
 [functions]
   directory = "netlify/functions"
