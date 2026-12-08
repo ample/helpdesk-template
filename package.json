@@ -1,32 +1,16 @@
 {
-  "name": "helpdesk",
-  "version": "0.6.2",
+  "name": "netlify-server-helpdesk-template",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "description": "A single-site helpdesk template powered by Netlify Server — static frontend, one long-lived Node process, real-time WebSocket updates.",
   "scripts": {
-    "dev": "next dev -p 3121",
-    "build": "next build",
-    "start": "next start -p 3121",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "db:migrate": "tsx scripts/migrate.ts",
-    "db:seed": "tsx scripts/seed.ts",
-    "db:import": "tsx scripts/import.ts"
+    "build": "node --version",
+    "db:migrate": "node --version"
   },
   "dependencies": {
     "@netlify/database": "^2.0.4",
     "@netlify/server": "^0.1.6",
-    "next": "^16.4.6",
-    "pg": "^8.23.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@types/pg": "^8.23.1",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.12"
+    "pg": "^8.16.3"
   }
 }

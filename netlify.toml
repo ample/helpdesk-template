@@ -1,29 +1,22 @@
-# Netlify template packaging (R11b). Local dev stays docker compose + `npm run dev` (ports 3121/5445).
-# The Next.js runtime (@netlify/plugin-nextjs) is auto-detected for Next sites; no plugin entry needed.
 [build]
-  command = "npm run build"
-  publish = ".next"
+  # Explicit no-op command. Sites created from the old Next.js template keep a
+  # UI-level "npm run build" / ".next" build setting; netlify.toml takes
+  # precedence, so this stops that stale command from breaking the build.
+  command = "node --version"
+  publish = "public"
 
 [build.environment]
   # Netlify Server requires Node.js 24 or later; the server uses the build's version.
   NODE_VERSION = "24"
 
-# `npm run dev` serves Next.js on 3121; `netlify dev` proxies that plus the Netlify Server.
-[dev]
-  targetPort = 3121
+  # A site that previously used Next.js keeps the Essential Next.js Runtime
+  # attached in its Netlify UI settings. That plugin demands a Next.js build
+  # output, which this static template intentionally does not produce. This
+  # documented opt-out makes those sites build without a manual UI change.
+  # Harmless (a no-op) on a clean site with no framework plugin attached.
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
 
-# Netlify Server (Early Access) owns only /live-api/*; the Next.js adapter keeps
-# every other path. The entry file repeats this scope and takes precedence.
-[server]
-  path = "/live-api/*"
-
-# NOTE: Netlify's Next.js adapter registers a catch-all function that takes
-# every path before a Netlify Server on this site (docs/build/server). This
-# server is therefore deployed to a companion server-only site; this site's
-# pages connect via NEXT_PUBLIC_LIVE_WS_URL. Kept here as the template's
-# reference server implementation.
-
-# Scheduled function lives in netlify/functions/sla-sweep.ts (schedule is declared in its `config` export).
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
+# No framework adapter and no [[plugins]] block. Netlify auto-detects
+# netlify/server/index.mjs and bundles it as a long-lived server. Because there
+# is no framework function, the server receives every /api/* and /live-api/*
+# request — and WebSocket upgrades — on this single site.
