@@ -1,7 +1,5 @@
 [build]
-  # Explicit no-op command. Sites created from the old Next.js template keep a
-  # UI-level "npm run build" / ".next" build setting; netlify.toml takes
-  # precedence, so this stops that stale command from breaking the build.
+  # Static files only; there is nothing to compile.
   command = "node --version"
   publish = "public"
 
@@ -9,14 +7,9 @@
   # Netlify Server requires Node.js 24 or later; the server uses the build's version.
   NODE_VERSION = "24"
 
-  # A site that previously used Next.js keeps the Essential Next.js Runtime
-  # attached in its Netlify UI settings. That plugin demands a Next.js build
-  # output, which this static template intentionally does not produce. This
-  # documented opt-out makes those sites build without a manual UI change.
-  # Harmless (a no-op) on a clean site with no framework plugin attached.
+  # Keep build plugins out of the way so the server owns the routes on this site.
   NETLIFY_NEXT_PLUGIN_SKIP = "true"
 
-# No framework adapter and no [[plugins]] block. Netlify auto-detects
-# netlify/server/index.mjs and bundles it as a long-lived server. Because there
-# is no framework function, the server receives every /api/* and /live-api/*
-# request — and WebSocket upgrades — on this single site.
+# Netlify auto-detects netlify/server/index.mjs and runs it as a long-lived
+# server. It handles every /api/* and /live-api/* request, plus WebSocket
+# upgrades, on this single site.
