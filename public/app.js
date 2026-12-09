@@ -184,10 +184,12 @@ async function saveEdit(event) {
 
 async function sendReply(event) {
   event.preventDefault();
-  const f = new FormData(event.currentTarget);
+  // Capture the form before the first await; event.currentTarget is null once dispatch ends.
+  const form = event.currentTarget;
+  const f = new FormData(form);
   try {
     await api(`/api/tickets/${state.selected}/replies`, { method: "POST", body: JSON.stringify({ body: f.get("body") }) });
-    event.currentTarget.reset();
+    form.reset();
     await openDetail(state.selected);
     await loadData();
   } catch (err) { $("#detail-error").hidden = false; $("#detail-error").textContent = err.message; }
@@ -215,10 +217,12 @@ $("#new-toggle").addEventListener("click", () => { $("#new-form").hidden = !$("#
 $("#new-cancel").addEventListener("click", () => { $("#new-form").hidden = true; });
 $("#new-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const f = new FormData(event.currentTarget);
+  // Capture the form before the first await; event.currentTarget is null once dispatch ends.
+  const form = event.currentTarget;
+  const f = new FormData(form);
   try {
     await api("/api/tickets", { method: "POST", body: JSON.stringify(Object.fromEntries(f)) });
-    event.currentTarget.reset(); $("#new-form").hidden = true; $("#new-error").hidden = true;
+    form.reset(); form.hidden = true; $("#new-error").hidden = true;
     await loadData();
   } catch (err) { $("#new-error").hidden = false; $("#new-error").textContent = err.message; }
 });
