@@ -28,6 +28,40 @@
       <button class="btn btn-primary" type="submit">Sign in</button>
     </form>
     <p id="login-error" class="error" hidden></p>
+    <p class="login-cancel"><button id="login-cancel" class="btn btn-quiet" type="button">← Back to ticket submission</button></p>
+  </section>
+
+  <!-- Public submission: reachable without a staff login ------------------- -->
+  <section id="submit-view" class="submit-view" hidden>
+    <div class="card submit-panel">
+      <div class="card-body">
+        <h1>Submit a ticket</h1>
+        <p class="muted">Tell us what's going on — no account or password needed. Our team will follow up by email.</p>
+        <form id="submit-form">
+          <div class="grid-2">
+            <label>Title <input name="title" required maxlength="200" placeholder="Short summary" /></label>
+            <label>Category
+              <select name="category"><option value="other">Other</option><option value="billing">Billing</option><option value="bug">Bug</option><option value="account">Account</option><option value="how-to">How-to</option><option value="refund">Refund</option></select>
+            </label>
+          </div>
+          <label>Your name <input name="name" required /></label>
+          <label>Your email <input name="email" type="email" required /></label>
+          <label>Priority
+            <select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option></select>
+          </label>
+          <label>Message <textarea name="body" rows="4" required placeholder="Describe the issue…"></textarea></label>
+          <div class="row"><button class="btn btn-primary" type="submit">Submit ticket</button></div>
+          <p id="submit-error" class="error" hidden></p>
+        </form>
+        <div id="submit-success" hidden>
+          <h2>Ticket received</h2>
+          <p class="muted">Thanks — we've got your request. You can follow its progress with this read-only link:</p>
+          <p><a id="submit-view-link" class="small submit-link" href="#/"></a></p>
+          <div class="row"><button id="submit-another" class="btn" type="button">Submit another ticket</button></div>
+        </div>
+        <p class="muted small submit-staff-note">Work here? <button id="submit-signin" class="btn btn-quiet" type="button">Staff sign-in</button> to reply to and manage tickets.</p>
+      </div>
+    </div>
   </section>
 
   <!-- Queue view ---------------------------------------------------------- -->
@@ -85,7 +119,7 @@
         <div class="card-head"><h2>How this works</h2></div>
         <div class="card-body small">
           <p>One Netlify site, one project. Static files are served from <code>public/</code>; a single long-lived <code>netlify/server/index.mjs</code> owns every API route and holds the WebSockets.</p>
-          <p>Tickets have their own shareable pages (<code>#/tickets/&lt;id&gt;</code>). A viewer link can be shared read-only without a staff login.</p>
+          <p>Anyone can submit a ticket without signing in. Replying, editing and the full queue require a staff login. Tickets also have shareable read-only pages (<code>#/tickets/&lt;id&gt;</code>).</p>
           <p>Any change publishes a snapshot to every open tab, so each window refetches and shows the update without a refresh.</p>
         </div>
       </section>
@@ -106,7 +140,7 @@
         <p><a class="btn" href="#/">Back to queue</a></p>
       </div>
 
-      <section id="detail-card" class="card ticket-detail" hidden>
+      <section id="detail-card" class="ticket-detail" hidden>
         <header class="ticket-header">
           <div class="ticket-heading">
             <h1 id="detail-title">Ticket</h1>

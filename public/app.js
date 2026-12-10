@@ -1,5 +1,6 @@
 /* Helpdesk SPA — no framework. One server owns the API and the live socket.
-   Hash routes: #/ (queue), #/tickets/<id> (ticket page), #/view/<code> (read-only). */
+   Hash routes: #/ (public submission / staff queue), #/signin (staff gate),
+   #/tickets/<id> (ticket page), #/view/<code> (public read-only). */
 const $ = (sel, root = document) => root.querySelector(sel);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -24,6 +25,7 @@ async function api(path, options = {}) {
 
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[0] === "signin" && !parts[1]) return { kind: "signin" };
   if (parts[0] === "view" && parts[1]) return { kind: "view", code: decodeURIComponent(parts[1]) };
   if (parts[0] === "tickets" && parts[1]) return { kind: "ticket", id: decodeURIComponent(parts[1]) };
   return { kind: "queue" };
@@ -39,14 +41,21 @@ function goQueue() {
 async function renderRoute() {
   const route = parseRoute();
   const gated = !!(state.session?.gateOn && !state.session?.staff);
-  const locked = gated && route.kind !== "view";
+  const viewer = route.kind === "view";
+  // Public visitors get a submission form on #/. Everything else stays behind
+  // the staff gate, except the intentionally public read-only viewer links.
+  const showLogin = gated && (route.kind === "signin" || route.kind === "ticket");
+  const showSubmit = gated && route.kind === "queue";
 
-  $("#login-panel").hidden = !locked;
-  $("#signin-toggle").hidden = !state.session?.gateOn || !!state.session?.staff || locked;
+  if (route.kind === "signin" && !gated) { location.hash = "#/"; return; }
+
+  $("#login-panel").hidden = !showLogin;
+  $("#submit-view").hidden = !showSubmit;
+  $("#signin-toggle").hidden = !gated || showLogin;
   $("#signout").hidden = !state.session?.gateOn || !state.session?.staff;
 
-  const onQueue = route.kind === "queue" && !locked;
-  const onDetail = (route.kind === "ticket" || route.kind === "view") && !locked;
+  const onQueue = route.kind === "queue" && !gated;
+  const onDetail = (route.kind === "ticket" || viewer) && !showLogin;
   show($("#queue-view"), onQueue);
   show($("#ticket-view"), onDetail);
 
@@ -55,7 +64,7 @@ async function renderRoute() {
     $("#detail-failure").hidden = true;
     return;
   }
-  if (route.kind === "view") await openViewer(route.code);
+  if (viewer) await openViewer(route.code);
   else await openDetail(route.id);
 }
 
@@ -262,6 +271,23 @@ async function sendReply(event) {
   } catch (err) { showError($("#detail-error"), err.message); }
 }
 
+/* Public submission: POST /api/tickets is intentionally open (no staff cookie). */
+async function submitPublic(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const f = new FormData(form);
+  try {
+    const r = await api("/api/tickets", { method: "POST", body: JSON.stringify(Object.fromEntries(f)) });
+    form.reset();
+    form.hidden = true;
+    $("#submit-error").hidden = true;
+    const link = `${location.origin}${location.pathname}#/view/${String(r.id || "").slice(0, 8)}`;
+    const a = $("#submit-view-link");
+    a.href = link; a.textContent = link;
+    $("#submit-success").hidden = false;
+  } catch (err) { showError($("#submit-error"), err.message); }
+}
+
 function connectWS() {
   if (state.ws && [0, 1].includes(state.ws.readyState)) return;
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -293,6 +319,13 @@ $("#new-form").addEventListener("submit", async (event) => {
     await loadData();
   } catch (err) { $("#new-error").hidden = false; $("#new-error").textContent = err.message; }
 });
+$("#submit-form").addEventListener("submit", submitPublic);
+$("#submit-another").addEventListener("click", () => {
+  $("#submit-form").hidden = false;
+  $("#submit-success").hidden = true;
+});
+$("#submit-signin").addEventListener("click", () => { location.hash = "#/signin"; });
+$("#login-cancel").addEventListener("click", goQueue);
 $("#ticket-back").addEventListener("click", (event) => { event.preventDefault(); goQueue(); });
 $("#detail-edit-toggle").addEventListener("click", () => { state.editing = !state.editing; renderEditState(); });
 $("#edit-form").addEventListener("submit", saveEdit);
@@ -309,10 +342,12 @@ $("#login-form").addEventListener("submit", async (event) => {
   try {
     await api("/api/auth/login", { method: "POST", body: JSON.stringify({ password: $("#login-password").value }) });
     $("#login-error").hidden = true;
-    await loadSession(); await loadData(); await renderRoute();
+    await loadSession(); await loadData();
+    if (location.hash && location.hash !== "#/") location.hash = "#/";
+    else await renderRoute();
   } catch (err) { $("#login-error").hidden = false; $("#login-error").textContent = err.message; }
 });
-$("#signin-toggle").addEventListener("click", goQueue);
+$("#signin-toggle").addEventListener("click", () => { location.hash = "#/signin"; });
 $("#signout").addEventListener("click", async () => { await api("/api/auth/logout", { method: "POST" }); await loadSession(); await loadData(); await renderRoute(); });
 $("#pass-form").addEventListener("submit", async (event) => {
   event.preventDefault();
