@@ -30,53 +30,47 @@
     <p id="login-error" class="error" hidden></p>
   </section>
 
-  <main class="layout">
-    <section class="main-col">
-      <div id="metrics" class="metrics"></div>
+  <!-- Queue view ---------------------------------------------------------- -->
+  <main class="layout" id="queue-view">
+    <div id="metrics" class="metrics"></div>
 
-      <div class="card">
-        <div class="card-head">
-          <h1>Open tickets</h1>
-          <button id="new-toggle" class="btn btn-primary">+ New ticket</button>
-        </div>
-
-        <form id="new-form" class="card-body" hidden>
-          <div class="grid-2">
-            <label>Title <input name="title" required maxlength="200" placeholder="Short summary" /></label>
-            <label>Category
-              <select name="category"><option value="other">Other</option><option value="billing">Billing</option><option value="bug">Bug</option><option value="account">Account</option><option value="how-to">How-to</option><option value="refund">Refund</option></select>
-            </label>
-          </div>
-          <label>Your name <input name="name" required /></label>
-          <label>Your email <input name="email" type="email" required /></label>
-          <label>Priority
-            <select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option></select>
-          </label>
-          <label>Message <textarea name="body" rows="4" required placeholder="Describe the issue…"></textarea></label>
-          <div class="row"><button class="btn btn-primary" type="submit">Submit ticket</button><button id="new-cancel" class="btn btn-quiet" type="button">Cancel</button></div>
-          <p id="new-error" class="error" hidden></p>
-        </form>
-
-        <div class="toolbar">
-          <select id="f-status"><option value="open">Open</option><option value="new">New</option><option value="in_progress">In progress</option><option value="answered">Answered</option><option value="closed">Closed</option></select>
-          <select id="f-category"><option value="all">All categories</option><option value="billing">Billing</option><option value="bug">Bug</option><option value="account">Account</option><option value="how-to">How-to</option><option value="refund">Refund</option><option value="other">Other</option></select>
-          <input id="f-q" type="search" placeholder="Search tickets…" />
-          <span id="ticket-count" class="muted"></span>
-        </div>
-        <div id="ticket-list" class="ticket-list"></div>
+    <div class="card">
+      <div class="card-head">
+        <h1>Open tickets</h1>
+        <button id="new-toggle" class="btn btn-primary">+ New ticket</button>
       </div>
-    </section>
 
-    <aside class="side-col">
-      <section id="detail-card" class="card" hidden>
-        <div class="card-head"><h2 id="detail-title">Ticket</h2><button id="detail-close" class="btn btn-quiet">Close</button></div>
-        <div id="detail-body" class="card-body"></div>
-      </section>
+      <form id="new-form" class="card-body" hidden>
+        <div class="grid-2">
+          <label>Title <input name="title" required maxlength="200" placeholder="Short summary" /></label>
+          <label>Category
+            <select name="category"><option value="other">Other</option><option value="billing">Billing</option><option value="bug">Bug</option><option value="account">Account</option><option value="how-to">How-to</option><option value="refund">Refund</option></select>
+          </label>
+        </div>
+        <label>Your name <input name="name" required /></label>
+        <label>Your email <input name="email" type="email" required /></label>
+        <label>Priority
+          <select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option></select>
+        </label>
+        <label>Message <textarea name="body" rows="4" required placeholder="Describe the issue…"></textarea></label>
+        <div class="row"><button class="btn btn-primary" type="submit">Submit ticket</button><button id="new-cancel" class="btn btn-quiet" type="button">Cancel</button></div>
+        <p id="new-error" class="error" hidden></p>
+      </form>
 
+      <div class="toolbar">
+        <select id="f-status"><option value="open">Open</option><option value="new">New</option><option value="in_progress">In progress</option><option value="answered">Answered</option><option value="closed">Closed</option></select>
+        <select id="f-category"><option value="all">All categories</option><option value="billing">Billing</option><option value="bug">Bug</option><option value="account">Account</option><option value="how-to">How-to</option><option value="refund">Refund</option><option value="other">Other</option></select>
+        <input id="f-q" type="search" placeholder="Search tickets…" />
+        <span id="ticket-count" class="muted"></span>
+      </div>
+      <div id="ticket-list" class="ticket-list"></div>
+    </div>
+
+    <div class="queue-extras">
       <section class="card">
         <div class="card-head"><h2>Viewer pass</h2></div>
         <div class="card-body">
-          <p class="muted">Enter the 8-character code from a ticket link to view it read-only.</p>
+          <p class="muted">Open a shared read-only link, or enter the 8-character code from one.</p>
           <form id="pass-form" class="row"><input id="pass-code" placeholder="e.g. 3f7a95b2" /><button class="btn" type="submit">View</button></form>
           <p id="pass-error" class="error" hidden></p>
         </div>
@@ -91,11 +85,87 @@
         <div class="card-head"><h2>How this works</h2></div>
         <div class="card-body small">
           <p>One Netlify site, one project. Static files are served from <code>public/</code>; a single long-lived <code>netlify/server/index.mjs</code> owns every API route and holds the WebSockets.</p>
+          <p>Tickets have their own shareable pages (<code>#/tickets/&lt;id&gt;</code>). A viewer link can be shared read-only without a staff login.</p>
           <p>Any change publishes a snapshot to every open tab, so each window refetches and shows the update without a refresh.</p>
         </div>
       </section>
-    </aside>
+    </div>
   </main>
+
+  <!-- Ticket detail view ------------------------------------------------ -->
+  <section id="ticket-view" hidden>
+    <div class="ticket-view-inner">
+      <nav class="ticket-nav">
+        <a id="ticket-back" class="btn btn-quiet" href="#/">← Back to queue</a>
+        <span id="detail-mode" class="muted small"></span>
+      </nav>
+
+      <div id="detail-failure" class="card card-body" hidden>
+        <h2>Ticket unavailable</h2>
+        <p id="detail-failure-message" class="muted"></p>
+        <p><a class="btn" href="#/">Back to queue</a></p>
+      </div>
+
+      <section id="detail-card" class="card ticket-detail" hidden>
+        <header class="ticket-header">
+          <div class="ticket-heading">
+            <h1 id="detail-title">Ticket</h1>
+            <div id="detail-badges" class="detail-badges"></div>
+          </div>
+          <div class="ticket-share">
+            <label for="detail-share-input">Share read-only link</label>
+            <div class="row">
+              <input id="detail-share-input" type="text" readonly />
+              <button id="detail-copy" class="btn" type="button">Copy</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="ticket-columns">
+          <div class="ticket-main">
+            <section class="card">
+              <div class="card-head"><h2>Conversation</h2><span id="detail-replies-count" class="muted small"></span></div>
+              <div class="card-body">
+                <div id="detail-message" class="body-text"></div>
+                <h3 class="section-label">Replies</h3>
+                <div id="detail-replies"></div>
+                <form id="reply-form" class="reply-composer">
+                  <label for="reply-body">Reply to the requester</label>
+                  <textarea id="reply-body" name="body" rows="3" required placeholder="Write a reply…"></textarea>
+                  <div class="row"><button class="btn btn-primary" type="submit">Send reply</button></div>
+                </form>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2>Activity</h2></div>
+              <div class="card-body"><div id="detail-activity" class="activity"></div></div>
+            </section>
+          </div>
+
+          <aside class="ticket-side">
+            <section class="card">
+              <div class="card-head">
+                <h2>Ticket properties</h2>
+                <button id="detail-edit-toggle" class="btn btn-quiet" type="button">Edit</button>
+              </div>
+              <div class="card-body">
+                <div id="detail-fields" class="detail-grid"></div>
+                <form id="edit-form" hidden>
+                  <label>Title <input name="title" required /></label>
+                  <label>Status <select name="status"><option>new</option><option>in_progress</option><option>answered</option><option>closed</option></select></label>
+                  <label>Priority <select name="priority"><option>low</option><option>normal</option><option>high</option></select></label>
+                  <label>Message <textarea name="body" rows="3"></textarea></label>
+                  <div class="row"><button class="btn btn-primary" type="submit">Save changes</button></div>
+                </form>
+              </div>
+            </section>
+          </aside>
+        </div>
+        <p id="detail-error" class="error detail-error" hidden></p>
+      </section>
+    </div>
+  </section>
 
   <script type="module" src="/app.js"></script>
 </body>

@@ -1,10 +1,12 @@
-/* Helpdesk SPA — no framework. One server owns the API and the live socket. */
+/* Helpdesk SPA — no framework. One server owns the API and the live socket.
+   Hash routes: #/ (queue), #/tickets/<id> (ticket page), #/view/<code> (read-only). */
 const $ = (sel, root = document) => root.querySelector(sel);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const when = (iso) => { const d = Date.parse(iso); if (!Number.isFinite(d)) return ""; const m = Math.round((Date.now() - d) / 60000); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
 
-const state = { session: null, tickets: [], stats: null, rules: null, selected: null, detail: null, ws: null, wsRetry: null, refreshes: 0, viewerOnly: false };
+const state = { session: null, tickets: [], stats: null, rules: null, selected: null, detail: null,
+  ws: null, wsRetry: null, refreshes: 0, viewerOnly: false, editing: false };
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -16,6 +18,45 @@ async function api(path, options = {}) {
   try { data = await res.json(); } catch { /* empty body */ }
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
+}
+
+/* ------------------------------------------------------------------ routing */
+
+function parseRoute() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[0] === "view" && parts[1]) return { kind: "view", code: decodeURIComponent(parts[1]) };
+  if (parts[0] === "tickets" && parts[1]) return { kind: "ticket", id: decodeURIComponent(parts[1]) };
+  return { kind: "queue" };
+}
+
+function show(node, visible) { node.hidden = !visible; node.style.display = ""; }
+
+function goQueue() {
+  if (location.hash && location.hash !== "#/") location.hash = "#/";
+  else void renderRoute();
+}
+
+async function renderRoute() {
+  const route = parseRoute();
+  const gated = !!(state.session?.gateOn && !state.session?.staff);
+  const locked = gated && route.kind !== "view";
+
+  $("#login-panel").hidden = !locked;
+  $("#signin-toggle").hidden = !state.session?.gateOn || !!state.session?.staff || locked;
+  $("#signout").hidden = !state.session?.gateOn || !state.session?.staff;
+
+  const onQueue = route.kind === "queue" && !locked;
+  const onDetail = (route.kind === "ticket" || route.kind === "view") && !locked;
+  show($("#queue-view"), onQueue);
+  show($("#ticket-view"), onDetail);
+
+  if (!onDetail) {
+    state.detail = null; state.selected = null; state.viewerOnly = false; state.editing = false;
+    $("#detail-failure").hidden = true;
+    return;
+  }
+  if (route.kind === "view") await openViewer(route.code);
+  else await openDetail(route.id);
 }
 
 /* ---------------------------------------------------------------- rendering */
@@ -52,7 +93,11 @@ function renderTickets() {
     if (t.autoHandled) tags.push(el("span", "tag auto", "auto-handled"));
     meta.append(...tags, document.createTextNode(` ${t.requesterName} · ${esc(t.category)}`));
     b.append(top, meta);
-    b.addEventListener("click", () => openDetail(t.id));
+    b.addEventListener("click", () => {
+      const hash = `#/tickets/${t.id}`;
+      if (location.hash === hash) void renderRoute();
+      else location.hash = hash;
+    });
     return b;
   }));
 }
@@ -73,75 +118,78 @@ function renderRules() {
   }));
 }
 
-function renderAuth() {
-  const gateOn = state.session?.gateOn;
-  const staff = state.session?.staff;
-  $("#login-panel").hidden = !(gateOn && !staff);
-  $("#signin-toggle").hidden = !gateOn || staff;
-  $("#signout").hidden = !gateOn || !staff;
-  $(".layout").style.display = gateOn && !staff ? "none" : "";
+function renderEditState() {
+  const editing = state.editing && !state.viewerOnly;
+  $("#detail-fields").hidden = editing;
+  $("#edit-form").hidden = !editing;
+  $("#detail-edit-toggle").textContent = editing ? "Cancel" : "Edit";
 }
 
 function renderDetail() {
-  const card = $("#detail-card");
   const d = state.detail;
-  if (!d) { card.hidden = true; return; }
-  card.hidden = false;
+  if (!d) return;
   const t = d.ticket;
+  const readOnly = state.viewerOnly;
+  $("#detail-card").hidden = false;
+  $("#detail-failure").hidden = true;
+  $("#detail-error").hidden = true;
   $("#detail-title").textContent = t.title;
-  const body = $("#detail-body");
-  body.innerHTML = `
-    <div class="detail-grid">
-      <div class="detail-field">Status<strong>${esc(t.status.replace("_", " "))}</strong></div>
-      <div class="detail-field">Priority<strong>${esc(t.priority)}</strong></div>
-      <div class="detail-field">From<strong>${esc(t.requesterName)} &lt;${esc(t.requesterEmail)}&gt;</strong></div>
-      <div class="detail-field">Category<strong>${esc(t.category)}</strong></div>
-    </div>
-    <div class="body-text">${esc(t.body)}</div>
-    <p class="muted small">Viewer code: <code>${esc(t.id.slice(0, 8))}</code></p>
-    <h3>Replies</h3>
-    <div id="detail-replies"></div>
-    <hr />
-    <h3>Edit</h3>
-    <form id="edit-form">
-      <label>Title <input name="title" value="${esc(t.title)}" /></label>
-      <div class="grid-2">
-        <label>Status <select name="status">${["new", "in_progress", "answered", "closed"].map((s) => `<option ${s === t.status ? "selected" : ""}>${s}</option>`).join("")}</select></label>
-        <label>Priority <select name="priority">${["low", "normal", "high"].map((s) => `<option ${s === t.priority ? "selected" : ""}>${s}</option>`).join("")}</select></label>
-      </div>
-      <label>Message <textarea name="body" rows="3">${esc(t.body)}</textarea></label>
-      <button class="btn btn-primary" type="submit">Save changes</button>
-    </form>
-    <hr />
-    <h3>Reply</h3>
-    <form id="reply-form">
-      <label>Reply <textarea name="body" rows="3" required placeholder="Write a reply…"></textarea></label>
-      <button class="btn" type="submit">Send reply</button>
-    </form>
-    <p id="detail-error" class="error" hidden></p>
-    <h3 style="margin-top:14px">Activity</h3>
-    <div class="activity">${(d.activity || []).map((a) => `<div>${esc(a.action)} — ${esc(a.detail)} · ${when(a.createdAt)}</div>`).join("") || "No activity yet."}</div>`;
-  const repliesBox = $("#detail-replies", body);
-  (t.replies || []).forEach((r) => {
-    const p = el("div", "reply");
-    p.append(el("div", "who", `${r.author}${r.isFollowUp ? " · follow-up" : ""} · ${when(r.createdAt)}`), el("div", "", r.body));
-    repliesBox.append(p);
-  });
-  $("#edit-form", body).addEventListener("submit", saveEdit);
-  $("#reply-form", body).addEventListener("submit", sendReply);
-  if (state.viewerOnly) {
-    const e = $("#edit-form", body), r = $("#reply-form", body);
-    if (e) e.hidden = true;
-    if (r) r.hidden = true;
-    body.prepend(el("p", "muted small", "Read-only viewer pass."));
-  }
+  $("#detail-mode").textContent = readOnly ? "Read-only viewer pass" : "";
+
+  const tag = (text, cls) => el("span", `tag ${cls || ""}`.trim(), text);
+  $("#detail-badges").replaceChildren(
+    tag(t.status.replace(/_/g, " ")),
+    tag(t.priority, t.priority === "urgent" ? "urgent" : t.priority === "high" ? "high" : ""),
+    ...(t.needsHuman ? [tag("needs human", "needs")] : []),
+    ...(t.autoHandled ? [tag("auto-handled", "auto")] : []),
+  );
+
+  const field = (label, value) => {
+    const box = el("div", "detail-field");
+    box.append(document.createTextNode(label), el("strong", "", value));
+    return box;
+  };
+  $("#detail-fields").replaceChildren(
+    field("Status", t.status.replace(/_/g, " ")),
+    field("Priority", t.priority),
+    field("Category", t.category),
+    field("From", `${t.requesterName} <${t.requesterEmail}>`),
+    field("Received", when(t.createdAt) || "—"),
+    field("Ticket ID", t.id),
+  );
+
+  $("#detail-message").textContent = t.body || "";
+
+  const rs = t.replies || [];
+  $("#detail-replies-count").textContent = `${rs.length} repl${rs.length === 1 ? "y" : "ies"}`;
+  $("#detail-replies").replaceChildren(...(rs.length ? rs.map((r) => {
+    const box = el("div", "reply");
+    box.append(el("div", "who", `${r.author}${r.isFollowUp ? " · follow-up" : ""} · ${when(r.createdAt)}`), el("div", "", r.body));
+    return box;
+  }) : [el("p", "muted small", "No replies yet.")]));
+
+  const acts = d.activity || [];
+  $("#detail-activity").replaceChildren(...(acts.length
+    ? acts.map((a) => el("div", "", `${a.action} — ${a.detail} · ${when(a.createdAt)}`))
+    : [el("div", "", "No activity yet.")]));
+
+  const form = $("#edit-form");
+  form.elements.title.value = t.title;
+  form.elements.status.value = t.status;
+  form.elements.priority.value = t.priority;
+  form.elements.body.value = t.body || "";
+  renderEditState();
+  $("#detail-edit-toggle").hidden = readOnly;
+  $("#reply-form").hidden = readOnly;
+  $("#detail-share-input").value = `${location.origin}${location.pathname}#/view/${t.id.slice(0, 8)}`;
+  $("#detail-copy").textContent = "Copy";
+
 }
 
 /* ------------------------------------------------------------------ actions */
 
 async function loadSession() {
   try { state.session = await api("/api/session"); } catch { state.session = { gateOn: false, staff: true }; }
-  renderAuth();
 }
 
 async function loadData() {
@@ -160,26 +208,45 @@ async function loadData() {
   $("#updated").textContent = state.refreshes > 1 ? `updated ${when(new Date().toISOString())}` : "";
 }
 
+function showDetailFailure(message) {
+  state.detail = null; state.selected = null; state.viewerOnly = false;
+  $("#detail-card").hidden = true;
+  $("#detail-failure-message").textContent = message;
+  $("#detail-failure").hidden = false;
+}
+
 async function openDetail(id, pass = "") {
   try {
-    state.detail = await api(`/api/tickets/${id}${pass ? `?pass=${encodeURIComponent(pass)}` : ""}`);
+    state.detail = await api(`/api/tickets/${encodeURIComponent(id)}${pass ? `?pass=${encodeURIComponent(pass)}` : ""}`);
     state.selected = id;
-    state.viewerOnly = false;
+    state.viewerOnly = !!pass;
+    state.editing = false;
     renderDetail(); renderTickets();
-  } catch (err) { alert(err.message); }
+  } catch (err) { showDetailFailure(err.message); }
 }
+
+async function openViewer(code) {
+  try {
+    const r = await api(`/api/viewer?code=${encodeURIComponent(code)}`);
+    await openDetail(r.ticket.id, r.ticket.id.slice(0, 8));
+  } catch (err) { showDetailFailure(err.message); }
+}
+
+function showError(node, message) { node.textContent = message; node.hidden = false; }
 
 async function saveEdit(event) {
   event.preventDefault();
-  const f = new FormData(event.currentTarget);
+  const form = event.currentTarget;
+  const f = new FormData(form);
   try {
     await api(`/api/tickets/${state.selected}`, {
       method: "PATCH",
       body: JSON.stringify({ title: f.get("title"), body: f.get("body"), status: f.get("status"), priority: f.get("priority") }),
     });
+    state.editing = false;
     await openDetail(state.selected);
     await loadData();
-  } catch (err) { $("#detail-error").hidden = false; $("#detail-error").textContent = err.message; }
+  } catch (err) { showError($("#detail-error"), err.message); }
 }
 
 async function sendReply(event) {
@@ -192,7 +259,7 @@ async function sendReply(event) {
     form.reset();
     await openDetail(state.selected);
     await loadData();
-  } catch (err) { $("#detail-error").hidden = false; $("#detail-error").textContent = err.message; }
+  } catch (err) { showError($("#detail-error"), err.message); }
 }
 
 function connectWS() {
@@ -226,31 +293,42 @@ $("#new-form").addEventListener("submit", async (event) => {
     await loadData();
   } catch (err) { $("#new-error").hidden = false; $("#new-error").textContent = err.message; }
 });
-$("#detail-close").addEventListener("click", () => { state.detail = null; state.selected = null; renderDetail(); renderTickets(); });
+$("#ticket-back").addEventListener("click", (event) => { event.preventDefault(); goQueue(); });
+$("#detail-edit-toggle").addEventListener("click", () => { state.editing = !state.editing; renderEditState(); });
+$("#edit-form").addEventListener("submit", saveEdit);
+$("#reply-form").addEventListener("submit", sendReply);
+$("#detail-copy").addEventListener("click", async () => {
+  const input = $("#detail-share-input");
+  try { await navigator.clipboard.writeText(input.value); }
+  catch { input.select(); try { document.execCommand("copy"); } catch { /* clipboard unavailable */ } }
+  $("#detail-copy").textContent = "Copied";
+  setTimeout(() => { $("#detail-copy").textContent = "Copy"; }, 1600);
+});
 $("#login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
     await api("/api/auth/login", { method: "POST", body: JSON.stringify({ password: $("#login-password").value }) });
     $("#login-error").hidden = true;
-    await loadSession(); await loadData();
+    await loadSession(); await loadData(); await renderRoute();
   } catch (err) { $("#login-error").hidden = false; $("#login-error").textContent = err.message; }
 });
-$("#signin-toggle").addEventListener("click", () => { $("#login-panel").hidden = false; });
-$("#signout").addEventListener("click", async () => { await api("/api/auth/logout", { method: "POST" }); await loadSession(); await loadData(); });
+$("#signin-toggle").addEventListener("click", goQueue);
+$("#signout").addEventListener("click", async () => { await api("/api/auth/logout", { method: "POST" }); await loadSession(); await loadData(); await renderRoute(); });
 $("#pass-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const code = $("#pass-code").value.trim();
   try {
-    const r = await api(`/api/viewer?code=${encodeURIComponent(code)}`);
-    state.detail = await api(`/api/tickets/${r.ticket.id}?pass=${encodeURIComponent(r.ticket.id.slice(0, 8))}`);
-    state.selected = r.ticket.id;
-    state.viewerOnly = true;
-    renderDetail(); $("#pass-error").hidden = true;
+    await api(`/api/viewer?code=${encodeURIComponent(code)}`);
+    $("#pass-error").hidden = true;
+    const target = `#/view/${encodeURIComponent(code)}`;
+    if (location.hash === target) void renderRoute();
+    else location.hash = target;
   } catch (err) { $("#pass-error").hidden = false; $("#pass-error").textContent = err.message; }
 });
+window.addEventListener("hashchange", () => { void renderRoute(); });
 let searchTimer;
 $("#f-q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadData, 200); });
 $("#f-status").addEventListener("change", loadData);
 $("#f-category").addEventListener("change", loadData);
 
-(async () => { await loadSession(); await loadData(); connectWS(); })();
+(async () => { await loadSession(); await loadData(); await renderRoute(); connectWS(); })();

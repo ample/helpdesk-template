@@ -14,6 +14,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Views and forms are toggled with the hidden attribute; make it authoritative. */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 Inter, system-ui, -apple-system, sans-serif; }
 h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -.01em; }
 h1 { font-size: 18px; } h2 { font-size: 15px; } h3 { font-size: 13px; }
@@ -41,8 +43,9 @@ label input, label select, label textarea { margin-top: 5px; font-weight: 400; c
 .pill-on { background: #e4f6ee; color: var(--green); }
 .pill-off { background: #f0f1f4; color: var(--muted); }
 
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; max-width: 1180px; margin: 22px auto; padding: 0 20px; align-items: start; }
-.main-col, .side-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* Queue: full width, no fixed detail rail. Secondary cards sit below in a grid. */
+.layout { display: flex; flex-direction: column; gap: 18px; max-width: 1180px; margin: 22px auto; padding: 0 20px; }
+.queue-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
 .card-body { padding: 16px; }
@@ -53,9 +56,9 @@ label input, label select, label textarea { margin-top: 5px; font-weight: 400; c
 body:has(#login-panel:not([hidden])) { display: flex; flex-direction: column; min-height: 100vh; }
 body:has(#login-panel:not([hidden])) .login-panel { align-self: center; margin-block: auto; }
 /* Keep the password field flexible and the submit button at its natural width. */
-#login-form { align-items: stretch; }
-#login-form input { flex: 1 1 auto; width: auto; min-width: 0; }
-#login-form .btn { flex: 0 0 auto; white-space: nowrap; }
+#login-form, #pass-form { align-items: stretch; }
+#login-form input, #pass-form input { flex: 1 1 auto; width: auto; min-width: 0; }
+#login-form .btn, #pass-form .btn { flex: 0 0 auto; white-space: nowrap; }
 
 .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .metric { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; box-shadow: var(--shadow); }
@@ -84,8 +87,8 @@ body:has(#login-panel:not([hidden])) .login-panel { align-self: center; margin-b
 
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .detail-field { font-size: 12px; color: var(--muted); }
-.detail-field strong { display: block; color: var(--text); font-size: 13px; font-weight: 600; margin-top: 2px; }
-.body-text { white-space: pre-wrap; background: #f7f9fc; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.detail-field strong { display: block; color: var(--text); font-size: 13px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+.body-text { white-space: pre-wrap; background: #f7f9fc; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 10px 0; overflow-wrap: anywhere; }
 .reply { border-left: 2px solid var(--accent); padding: 2px 0 2px 10px; margin: 10px 0; font-size: 13px; }
 .reply .who { color: var(--muted); font-size: 11.5px; }
 .activity { color: var(--muted); font-size: 12px; }
@@ -94,7 +97,32 @@ body:has(#login-panel:not([hidden])) .login-panel { align-self: center; margin-b
 .rule .muted { font-size: 11.5px; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 
+/* Dedicated ticket page: full width, conversation on the left, properties on the right. */
+.ticket-view-inner { max-width: 1180px; margin: 22px auto; padding: 0 20px; }
+.ticket-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.ticket-nav a.btn { text-decoration: none; }
+.ticket-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 22px 24px; border-bottom: 1px solid var(--border); }
+.ticket-heading { min-width: 0; flex: 1 1 auto; }
+.ticket-heading h1 { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+.detail-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ticket-share { flex: 0 0 min(340px, 40%); min-width: 240px; }
+.ticket-share label { margin-bottom: 6px; }
+.ticket-share .row { align-items: stretch; }
+.ticket-share input { flex: 1 1 auto; width: auto; min-width: 0; font-size: 12px; }
+.ticket-share .btn { flex: 0 0 auto; white-space: nowrap; }
+.ticket-columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; padding: 18px 0; }
+.ticket-main, .ticket-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.section-label { margin: 20px 0 8px; }
+.reply-composer { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.reply-composer .row { justify-content: flex-start; }
+.ticket-side .detail-grid { grid-template-columns: 1fr; gap: 12px; margin: 0; }
+.ticket-side .card-body { padding: 16px; }
+.detail-error { padding: 0 24px 20px; margin: 0; }
+
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
   .metrics { grid-template-columns: repeat(2, 1fr); }
+  .queue-extras { grid-template-columns: 1fr; }
+  .ticket-columns { grid-template-columns: 1fr; }
+  .ticket-header { flex-direction: column; }
+  .ticket-share { width: 100%; }
 }

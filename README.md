@@ -22,12 +22,16 @@ The deployed app is open by default. To turn on staff sign-in, set both
 ## What's included
 
 - A ticket queue with status, category, and priority filters, plus search.
-- Ticket detail with edits, replies, and an activity trail.
+- Dedicated ticket pages at `#/tickets/<id>`: full-width conversation, replies,
+  an activity trail, ticket properties with edit-on-demand, and a copyable
+  read-only share link. Hash routes need no rewrite rules and leave the server's
+  `/api/*` and `/live-api/*` paths untouched.
 - A simple form for submitting a new ticket.
 - Queue counts and stats.
 - Read-only automation rules.
-- A viewer pass (the first 8 characters of a ticket id) for sharing one ticket
-  without an account.
+- A shareable viewer link (`#/view/<code>`), or a viewer pass entered as the
+  first 8 characters of a ticket id, for one-ticket read-only access without an
+  account.
 - Live updates across every open window.
 
 ## How it's organized
